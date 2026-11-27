@@ -1,6 +1,6 @@
 import os
-from config import constants
-from models.schemas import User
+from reply_wise.config import constants
+from reply_wise.models.schemas import User
 from dotenv import load_dotenv
 load_dotenv()
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
@@ -21,8 +21,9 @@ def save_uploaded_file(uploaded_file, namespace_id):
 
 def create_super_admin():
     # Check if super admin already exists
-    user = User.objects(role="SUPER_ADMIN").first()
+    user = User.objects(role="super_admin").first()
     if user: 
+        print("Super admin already exists.")
         return
     else:
         superUser = User(**constants.SUPER_ADMIN_DATA)
@@ -34,3 +35,13 @@ bearer_scheme = HTTPBearer()
 
 def get_current_token(credentials: HTTPAuthorizationCredentials = Depends(bearer_scheme)):
     return credentials.credentials    
+
+from fastapi import Request, HTTPException
+
+def get_current_user(request: Request):
+    user = getattr(request.state, "user", None)
+
+    if not user:
+        raise HTTPException(status_code=401, detail="User not authenticated")
+
+    return user

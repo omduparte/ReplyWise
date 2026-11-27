@@ -1,8 +1,9 @@
 from datetime import datetime
 import uuid
 from fastapi import BackgroundTasks
-from utils.success import error, result,success
-from models.schemas import KnowledgeBot, User
+from reply_wise.utils.success import error, result, success
+from reply_wise.models.schemas import KnowledgeBot, User
+from reply_wise.utils.success import error, result, success
 from dotenv import load_dotenv
 from bson import ObjectId
 from fastapi.responses import StreamingResponse

@@ -1,70 +1,73 @@
-from datetime import timedelta
-import os
-from models.dto import UpdateUser
-from models.schemas import User  
-from utils.success import result,success,error
+# services/user_service.py
+from typing import Optional
+from datetime import datetime
 from bson import ObjectId
-import bcrypt
+from ..models.dto import UserDTO  # FIXED: Changed to relative import
+import logging
 
+logger = logging.getLogger(__name__)
 
-class UserQueries:
-
-    def __init__(self):
-         pass
-
-    async def register_user(self,user):  
-        existing = User.objects(email=user.email).first()
-        if existing:
-             return error('User already exist')
-        userData = User(**user.dict())      
-        userData.save()
-        return success("User registered successfully!")
-
-    async def get_all_users(self):
-       items = User.objects()
-       return result([item.to_mongo().to_dict() for item in items])
+class UserService:
+    def __init__(self, db):
+        self.db = db
+        self.users_collection = db["users"]
     
-    async def delete_user(self, id:int):
-          item = User.objects(id=id).first()
-          if not item:
-               return error('User Not Found')
-          item.delete()
-          return success("User deleted successfully")
+    async def get_user_by_email(self, email: str) -> Optional[UserDTO]:
+        try:
+            user_data = await self.users_collection.find_one({"email": email})
+            if user_data:
+                return UserDTO(**user_data)
+            return None
+        except Exception as e:
+            logger.error(f"Error getting user by email: {e}")
+            return None
     
-    async def login(self, data):
-        existing = User.objects(email=data.email).first()
- 
-        if not existing:
-             return error('User Not Found')
-        
-        if not existing.check_password(data.password):
-             return error('Password is incorrect')
-        else:
-             payload={"id":str(existing.to_mongo().to_dict()['_id'])}
-              
-             token = existing.generate_token(payload) 
-             return result({"token":token},'Login successfully')
+    async def get_user_by_id(self, user_id: str) -> Optional[UserDTO]:
+        try:
+            user_data = await self.users_collection.find_one({"_id": ObjectId(user_id)})
+            if user_data:
+                return UserDTO(**user_data)
+            return None
+        except Exception as e:
+            logger.error(f"Error getting user by id: {e}")
+            return None
     
-    async def get_user_by_id(self, id:int):
-        user = User.objects(id = ObjectId(id)).first()
-        if not user:
-             return error('User Not Found')
-        return result(user.to_mongo().to_mongo().to_dict()())
-
-    async def getUserByRole(self,role:str):
-         items = User.objects(role=role)
-         return result([item.to_mongo().to_dict() for item in items])
+    async def create_user(self, user_dto: UserDTO) -> UserDTO:
+        try:
+            user_dict = user_dto.dict()
+            result = await self.users_collection.insert_one(user_dict)
+            user_dict["_id"] = result.inserted_id
+            return UserDTO(**user_dict)
+        except Exception as e:
+            logger.error(f"Error creating user: {e}")
+            raise
     
-    async def updateUser(self,data:UpdateUser):
-          item = User.objects(id=ObjectId(data._id)).first()
-          if not item:
-               raise error("User not found")
-          
-          item.update(**data.dict())
-          item.reload()
-          return result(item.to_mongo().to_mongo().to_dict()())
-
-  
-        
-        
+    async def update_user(self, user_id: str, update_data: dict) -> Optional[UserDTO]:
+        try:
+            update_data["updated_at"] = datetime.utcnow()
+            result = await self.users_collection.update_one(
+                {"_id": ObjectId(user_id)},
+                {"$set": update_data}
+            )
+            if result.modified_count > 0:
+                return await self.get_user_by_id(user_id)
+            return None
+        except Exception as e:
+            logger.error(f"Error updating user: {e}")
+            return None
     
+    async def update_gmail_token(self, user_id: str, token: dict, connected: bool = True):
+        try:
+            update_data = {
+                "gmail_token": token,
+                "gmail_connected": connected,
+                "updated_at": datetime.utcnow()
+            }
+            await self.users_collection.update_one(
+                {"_id": ObjectId(user_id)},
+                {"$set": update_data}
+            )
+            return True
+        except Exception as e:
+            logger.error(f"Error updating Gmail token: {e}")
+            return False

@@ -1,8 +1,9 @@
 from bson import ObjectId
 from fastapi import  BackgroundTasks
-from models.schemas import KnowledgeBotFiles
-from utils.helper import save_uploaded_file
-from utils.success import error, result, success
+from reply_wise.models.schemas import KnowledgeBotFiles
+from reply_wise.utils.helper import save_uploaded_file
+from reply_wise.utils.success import error, result, success
+
 
 
 class ChatbotFilesService:
